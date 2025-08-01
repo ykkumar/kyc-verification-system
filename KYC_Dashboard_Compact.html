@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔍 KYC Analytics Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#333;min-height:100vh}
+        .header{background:rgba(255,255,255,0.95);backdrop-filter:blur(10px);padding:1.5rem;box-shadow:0 4px 20px rgba(0,0,0,0.1);position:sticky;top:0;z-index:100}
+        .header h1{color:#4a5568;font-size:2rem;margin-bottom:0.5rem}
+        .header .subtitle{color:#718096;font-size:0.9rem}
+        .container{max-width:1400px;margin:0 auto;padding:0 1rem}
+        .tab-container{background:white;border-radius:15px;box-shadow:0 10px 40px rgba(0,0,0,0.1);overflow:hidden;margin:2rem 0}
+        .tabs{display:flex;background:#f7fafc;border-bottom:1px solid #e2e8f0}
+        .tab{flex:1;padding:1rem 1.5rem;background:none;border:none;cursor:pointer;font-size:1rem;font-weight:600;color:#4a5568;transition:all 0.3s ease}
+        .tab:hover{background:#edf2f7;color:#2d3748}
+        .tab.active{background:white;color:#4299e1;border-bottom:3px solid #4299e1}
+        .tab-content{display:none;padding:2rem;animation:fadeIn 0.3s ease}
+        .tab-content.active{display:block}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1.5rem;margin-bottom:2rem}
+        .stat-card{background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);color:white;padding:2rem;border-radius:15px;text-align:center;box-shadow:0 10px 30px rgba(240,147,251,0.3);transition:transform 0.3s ease}
+        .stat-card:nth-child(2){background:linear-gradient(135deg,#48bb78 0%,#38a169 100%);box-shadow:0 10px 30px rgba(72,187,120,0.3)}
+        .stat-card:nth-child(3){background:linear-gradient(135deg,#ed8936 0%,#dd6b20 100%);box-shadow:0 10px 30px rgba(237,137,54,0.3)}
+        .stat-card:nth-child(4){background:linear-gradient(135deg,#4299e1 0%,#3182ce 100%);box-shadow:0 10px 30px rgba(66,153,225,0.3)}
+        .stat-card:hover{transform:translateY(-5px)}
+        .stat-number{font-size:2.5rem;font-weight:bold;margin-bottom:0.5rem;text-shadow:2px 2px 4px rgba(0,0,0,0.3)}
+        .stat-label{font-size:1.1rem;opacity:0.9;font-weight:500}
+        .charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(450px,1fr));gap:2rem;margin-bottom:2rem}
+        .chart-container{background:white;border-radius:15px;padding:1.5rem;box-shadow:0 8px 25px rgba(0,0,0,0.1);transition:transform 0.3s ease}
+        .chart-container:hover{transform:translateY(-3px)}
+        .chart-title{font-size:1.2rem;font-weight:bold;margin-bottom:1rem;color:#2d3748;text-align:center}
+        .table-container{background:white;border-radius:15px;overflow:hidden;box-shadow:0 8px 25px rgba(0,0,0,0.1);margin-bottom:2rem}
+        .table-title{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:1.5rem;font-size:1.2rem;font-weight:bold}
+        .data-table{width:100%;border-collapse:collapse}
+        .data-table th{background:#f8f9fa;color:#2d3748;padding:1rem;text-align:left;font-weight:600;border-bottom:2px solid #e2e8f0}
+        .data-table td{padding:0.8rem 1rem;border-bottom:1px solid #e2e8f0}
+        .data-table tr:hover{background:#f7fafc}
+        .status-badge{padding:0.3rem 0.6rem;border-radius:15px;font-size:0.8rem;font-weight:600;text-transform:uppercase}
+        .status-approved{background:#c6f6d5;color:#22543d}
+        .status-declined{background:#fed7d7;color:#742a2a}
+        .status-pending{background:#feebc8;color:#744210}
+        .search-box{width:100%;padding:1rem;border:2px solid #e2e8f0;border-radius:20px;font-size:1rem;margin-bottom:1.5rem;transition:border-color 0.3s ease}
+        .search-box:focus{outline:none;border-color:#4299e1;box-shadow:0 0 0 3px rgba(66,153,225,0.1)}
+        .refresh-btn{background:linear-gradient(135deg,#4299e1 0%,#3182ce 100%);color:white;border:none;padding:0.8rem 1.5rem;border-radius:20px;cursor:pointer;font-size:1rem;font-weight:600;transition:transform 0.3s ease;box-shadow:0 4px 15px rgba(66,153,225,0.3);margin-bottom:1rem}
+        .refresh-btn:hover{transform:translateY(-2px)}
+        .view-btn{background:linear-gradient(135deg,#48bb78 0%,#38a169 100%);color:white;border:none;padding:0.4rem 0.8rem;border-radius:15px;cursor:pointer;font-size:0.85rem;font-weight:600;transition:all 0.3s ease;box-shadow:0 2px 8px rgba(72,187,120,0.3)}
+        .view-btn:hover{transform:translateY(-1px);background:linear-gradient(135deg,#38a169 0%,#2f855a 100%)}
+        .modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;overflow:auto;background-color:rgba(0,0,0,0.5);backdrop-filter:blur(5px)}
+        .modal-content{background:white;margin:5% auto;padding:2rem;border-radius:20px;width:90%;max-width:800px;box-shadow:0 20px 60px rgba(0,0,0,0.3);animation:modalSlideIn 0.3s ease}
+        @keyframes modalSlideIn{from{opacity:0;transform:translateY(-50px)}to{opacity:1;transform:translateY(0)}}
+        .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem;padding-bottom:1rem;border-bottom:2px solid #e2e8f0}
+        .modal-title{font-size:1.5rem;font-weight:bold;color:#2d3748}
+        .close-btn{background:none;border:none;font-size:2rem;cursor:pointer;color:#4a5568;transition:color 0.3s ease}
+        .close-btn:hover{color:#e53e3e}
+        .record-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem}
+        .detail-card{background:#f7fafc;padding:1.5rem;border-radius:15px;border-left:4px solid #4299e1}
+        .detail-label{font-weight:bold;color:#4a5568;margin-bottom:0.5rem;font-size:0.9rem;text-transform:uppercase}
+        .detail-value{color:#2d3748;font-size:1.1rem;word-break:break-all}
+        .loading{text-align:center;padding:2rem;color:#718096}
+        .loading-spinner{width:30px;height:30px;border:3px solid #e2e8f0;border-top:3px solid #4299e1;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1rem}
+        @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+        .error-message{background:#fed7d7;color:#742a2a;padding:1rem;border-radius:10px;margin:1rem 0;border-left:4px solid #f56565}
+        .connection-status{display:inline-flex;align-items:center;gap:0.5rem;font-size:0.85rem;color:#718096}
+        .status-dot{width:8px;height:8px;border-radius:50%;background:#48bb78;animation:pulse 2s infinite}
+        @keyframes pulse{0%{opacity:1}50%{opacity:0.5}100%{opacity:1}}
+        .system-card{background:white;padding:1.5rem;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.1);border-left:4px solid #4299e1;margin-bottom:1rem}
+        .system-number{font-size:1.8rem;font-weight:bold;color:#2d3748;margin-bottom:0.5rem}
+        .system-label{color:#4a5568;font-weight:600}
+        @media (max-width:768px){.charts-grid,.stats-grid{grid-template-columns:1fr}.tabs{flex-direction:column}.tab{border-bottom:none;border-right:3px solid transparent}.tab.active{border-bottom:none;border-right:3px solid #4299e1}}
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1>🔍 KYC Analytics Dashboard</h1>
+            <div class="subtitle">
+                Comprehensive verification analytics and monitoring system
+                <span class="connection-status">
+                    <span class="status-dot" id="connection-dot"></span>
+                    <span id="connection-text">Connected to database</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tab-container">
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('overview')">📊 Overview</button>
+                <button class="tab" onclick="showTab('analytics')">📈 Analytics</button>
+                <button class="tab" onclick="showTab('records')">📄 Records</button>
+                <button class="tab" onclick="showTab('reports')">📋 Reports</button>
+                <button class="tab" onclick="showTab('system')">⚙️ System Health</button>
+            </div>
+
+            <!-- Overview Tab -->
+            <div id="overview" class="tab-content active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="total-applications">19</div>
+                        <div class="stat-label">Total Applications</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="approved-count">6</div>
+                        <div class="stat-label">Approved</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="declined-count">9</div>
+                        <div class="stat-label">Declined</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="manual-review-count">4</div>
+                        <div class="stat-label">Manual Review</div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <div class="chart-title">Decision Distribution</div>
+                        <div id="decision-pie-chart" style="height:350px"></div>
+                    </div>
+                    <div class="chart-container">
+                        <div class="chart-title">Daily Verification Trends</div>
+                        <div id="daily-trends-chart" style="height:350px"></div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-title">Recent Activity</div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th><th>Name</th><th>Status</th><th>Score</th><th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-activity-tbody">
+                            <tr><td colspan="5" class="loading"><div class="loading-spinner"></div>Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Analytics Tab -->
+            <div id="analytics" class="tab-content">
+                <button class="refresh-btn" onclick="loadAnalytics()">🔄 Refresh Analytics</button>
+                
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <div class="chart-title">Success Rate Trends</div>
+                        <div id="success-rate-chart" style="height:350px"></div>
+                    </div>
+                    <div class="chart-container">
+                        <div class="chart-title">Processing Time Distribution</div>
+                        <div id="processing-time-chart" style="height:350px"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Records Tab -->
+            <div id="records" class="tab-content">
+                <div class="search-box-container">
+                    <input type="text" class="search-box" placeholder="🔍 Search by name, ID, email, or status..." onkeyup="filterRecords()">
+                </div>
+                
+                <button class="refresh-btn" onclick="loadAllRecords()">🔄 Load All Records</button>
+
+                <div class="table-container">
+                    <div class="table-title">All Verification Records</div>
+                    <table class="data-table" id="all-records-table">
+                        <thead>
+                            <tr>
+                                <th>Verification ID</th><th>Full Name</th><th>Decision</th><th>Score</th><th>Date</th><th>Email</th><th>Phone</th><th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-records-tbody">
+                            <tr><td colspan="8" class="loading">Click "Load All Records" to view data</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Reports Tab -->
+            <div id="reports" class="tab-content">
+                <div class="stats-grid">
+                    <div class="system-card">
+                        <div class="system-number" id="report-total-apps">0</div>
+                        <div class="system-label">Total Applications</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="report-approval-rate">0%</div>
+                        <div class="system-label">Approval Rate</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="report-decline-rate">0%</div>
+                        <div class="system-label">Decline Rate</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="report-manual-rate">0%</div>
+                        <div class="system-label">Manual Review Rate</div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-title">Decision Breakdown</div>
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Decision Type</th><th>Count</th><th>Percentage</th><th>Avg Score</th></tr>
+                        </thead>
+                        <tbody id="decision-breakdown-tbody">
+                            <tr><td colspan="4" class="loading"><div class="loading-spinner"></div>Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- System Health Tab -->
+            <div id="system" class="tab-content">
+                <button class="refresh-btn" onclick="checkSystemHealth()">🔄 Check System Health</button>
+                
+                <div class="stats-grid">
+                    <div class="system-card">
+                        <div class="system-number" id="app-status">🟢 ACTIVE</div>
+                        <div class="system-label">KYC Application</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="db-status">🟢 ACTIVE</div>
+                        <div class="system-label">Database Status</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="sql-status">🟢 ACTIVE</div>
+                        <div class="system-label">SQL Interface</div>
+                    </div>
+                    <div class="system-card">
+                        <div class="system-number" id="total-records">Loading...</div>
+                        <div class="system-label">Total Records</div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-title">System Configuration</div>
+                    <table class="data-table">
+                        <tbody>
+                            <tr><td><strong>Main Application</strong></td><td><a href="http://localhost:9600" target="_blank">localhost:9600</a> <span id="main-app-indicator">✅</span></td></tr>
+                            <tr><td><strong>SQL Interface</strong></td><td><a href="http://localhost:8095" target="_blank">localhost:8095</a> <span id="sql-interface-indicator">✅</span></td></tr>
+                            <tr><td><strong>Web Viewer</strong></td><td><a href="http://localhost:8090" target="_blank">localhost:8090</a> <span id="web-viewer-indicator">✅</span></td></tr>
+                            <tr><td><strong>Database Engine</strong></td><td>SQLite (enhanced_kyc.db)</td></tr>
+                            <tr><td><strong>Security</strong></td><td>Data masking, encryption, audit logging</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Record Details Modal -->
+    <div id="recordModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">📋 Record Details</div>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="record-details-content">
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    Loading record details...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let dashboardData = {};
+
+        // Data masking functions for security
+        function maskEmail(email) {
+            if (!email || email === 'N/A') return email;
+            const parts = email.split('@');
+            if (parts.length !== 2) return email;
+            const username = parts[0];
+            const domain = parts[1];
+            const maskedUsername = username.length > 2 ? 
+                username.substring(0, 2) + '*'.repeat(username.length - 2) : 
+                '*'.repeat(username.length);
+            return maskedUsername + '@' + domain;
+        }
+
+        function maskPhone(phone) {
+            if (!phone || phone === 'N/A') return phone;
+            const cleanPhone = phone.replace(/\D/g, '');
+            if (cleanPhone.length < 4) return '*'.repeat(cleanPhone.length);
+            const lastFour = cleanPhone.slice(-4);
+            const masked = '*'.repeat(cleanPhone.length - 4) + lastFour;
+            return masked;
+        }
+
+        function maskDocumentNumber(docNumber) {
+            if (!docNumber || docNumber === 'N/A') return docNumber;
+            const cleanDoc = docNumber.toString();
+            if (cleanDoc.length < 4) return '*'.repeat(cleanDoc.length);
+            const lastFour = cleanDoc.slice(-4);
+            const masked = '*'.repeat(cleanDoc.length - 4) + lastFour;
+            return masked;
+        }
+
+        function maskVerificationId(id) {
+            if (!id || id === 'N/A') return id;
+            // Show first 8 characters and last 4
+            if (id.length <= 12) return id.substring(0, 4) + '***' + id.slice(-4);
+            return id.substring(0, 8) + '***' + id.slice(-4);
+        }
+
+        async function executeSQL(query) {
+            try {
+                const response = await fetch('http://localhost:8095/execute', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: `sql_query=${encodeURIComponent(query)}`
+                });
+                
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return await response.json();
+            } catch (error) {
+                console.error('SQL execution error:', error);
+                return {success: false, error: error.message};
+            }
+        }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            switch(tabName) {
+                case 'overview': loadOverviewData(); break;
+                case 'analytics': loadAnalytics(); break;
+                case 'reports': loadReports(); break;
+                case 'system': checkSystemHealth(); break;
+            }
+        }
+
+        async function loadOverviewData() {
+            try {
+                const totalQuery = await executeSQL(`
+                    SELECT COUNT(*) as total FROM kyc_records 
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                `);
+
+                if (totalQuery.success) {
+                    const total = totalQuery.data[0].total;
+                    document.getElementById('total-applications').textContent = total;
+                }
+
+                const decisionsQuery = await executeSQL(`
+                    SELECT decision, COUNT(*) as count
+                    FROM kyc_records 
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY decision
+                `);
+
+                if (decisionsQuery.success) {
+                    let approvedCount = 0, declinedCount = 0, manualCount = 0;
+                    
+                    decisionsQuery.data.forEach(row => {
+                        const decision = row.decision.toLowerCase();
+                        if (decision === 'approved') approvedCount = row.count;
+                        else if (decision === 'declined') declinedCount = row.count;
+                        else manualCount += row.count;
+                    });
+
+                    document.getElementById('approved-count').textContent = approvedCount;
+                    document.getElementById('declined-count').textContent = declinedCount;
+                    document.getElementById('manual-review-count').textContent = manualCount;
+                }
+
+                await loadOverviewCharts();
+                await loadRecentActivity();
+                updateConnectionStatus(true);
+
+            } catch (error) {
+                console.error('Error loading overview data:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        async function loadOverviewCharts() {
+            try {
+                const decisionData = await executeSQL(`
+                    SELECT decision, COUNT(*) as count
+                    FROM kyc_records 
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY decision
+                `);
+
+                if (decisionData.success && decisionData.data.length > 0) {
+                    const pieData = [{
+                        values: decisionData.data.map(item => item.count),
+                        labels: decisionData.data.map(item => item.decision),
+                        type: 'pie',
+                        marker: {colors: ['#48bb78', '#f56565', '#ed8936', '#4299e1']},
+                        textinfo: 'label+percent'
+                    }];
+
+                    Plotly.newPlot('decision-pie-chart', pieData, {
+                        showlegend: true,
+                        height: 350,
+                        margin: {t: 20, b: 20, l: 20, r: 20}
+                    }, {responsive: true});
+                }
+
+                const trendsData = await executeSQL(`
+                    SELECT DATE(created_at) as date, COUNT(*) as total
+                    FROM kyc_records 
+                    WHERE created_at >= date('now', '-30 days')
+                    AND LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY DATE(created_at)
+                    ORDER BY date
+                `);
+
+                if (trendsData.success && trendsData.data.length > 0) {
+                    const lineData = [{
+                        x: trendsData.data.map(item => item.date),
+                        y: trendsData.data.map(item => item.total),
+                        type: 'scatter',
+                        mode: 'lines+markers',
+                        line: {color: '#4299e1', width: 3},
+                        marker: {size: 8, color: '#4299e1'}
+                    }];
+
+                    Plotly.newPlot('daily-trends-chart', lineData, {
+                        xaxis: {title: 'Date'},
+                        yaxis: {title: 'Verifications'},
+                        height: 350,
+                        margin: {t: 20, b: 60, l: 60, r: 20}
+                    }, {responsive: true});
+                }
+
+            } catch (error) {
+                console.error('Error loading charts:', error);
+            }
+        }
+
+        async function loadRecentActivity() {
+            try {
+                const recentQuery = await executeSQL(`
+                    SELECT verification_id, full_name, email, decision, overall_score, created_at
+                    FROM kyc_records 
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    ORDER BY created_at DESC 
+                    LIMIT 10
+                `);
+
+                if (recentQuery.success) {
+                    const tbody = document.getElementById('recent-activity-tbody');
+                    tbody.innerHTML = '';
+
+                    recentQuery.data.forEach(record => {
+                        const row = document.createElement('tr');
+                        const decision = record.decision.toLowerCase();
+                        let statusClass = 'status-pending';
+                        
+                        if (decision === 'approved') statusClass = 'status-approved';
+                        else if (decision === 'declined') statusClass = 'status-declined';
+                        
+                        const maskedId = maskVerificationId(record.verification_id);
+                        const date = new Date(record.created_at).toLocaleDateString();
+                        
+                        row.innerHTML = `
+                            <td title="Verification ID">${maskedId}</td>
+                            <td>${record.full_name}</td>
+                            <td><span class="status-badge ${statusClass}">${record.decision}</span></td>
+                            <td>${record.overall_score || 'N/A'}</td>
+                            <td>${date}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading recent activity:', error);
+            }
+        }
+
+        async function loadAnalytics() {
+            console.log('Loading analytics...');
+            
+            try {
+                // Success Rate Trends
+                const successTrendsQuery = await executeSQL(`
+                    SELECT 
+                        DATE(created_at) as date,
+                        COUNT(*) as total,
+                        SUM(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END) as approved,
+                        ROUND(SUM(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) as success_rate
+                    FROM kyc_records 
+                    WHERE created_at >= date('now', '-30 days')
+                    AND LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY DATE(created_at)
+                    ORDER BY date
+                `);
+
+                if (successTrendsQuery.success && successTrendsQuery.data.length > 0) {
+                    const successData = [{
+                        x: successTrendsQuery.data.map(item => item.date),
+                        y: successTrendsQuery.data.map(item => item.success_rate),
+                        type: 'scatter',
+                        mode: 'lines+markers',
+                        line: {color: '#48bb78', width: 3},
+                        marker: {size: 8, color: '#48bb78'},
+                        name: 'Success Rate %'
+                    }];
+
+                    Plotly.newPlot('success-rate-chart', successData, {
+                        xaxis: {title: 'Date'},
+                        yaxis: {title: 'Success Rate (%)', range: [0, 100]},
+                        height: 350,
+                        margin: {t: 20, b: 60, l: 60, r: 20}
+                    }, {responsive: true});
+                }
+
+                // Processing Time Distribution
+                const processingTimeQuery = await executeSQL(`
+                    SELECT 
+                        CASE 
+                            WHEN overall_score >= 80 THEN 'High Score (80+)'
+                            WHEN overall_score >= 60 THEN 'Medium Score (60-79)'
+                            WHEN overall_score >= 40 THEN 'Low Score (40-59)'
+                            ELSE 'Very Low Score (<40)'
+                        END as score_range,
+                        COUNT(*) as count
+                    FROM kyc_records 
+                    WHERE overall_score IS NOT NULL
+                    AND LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY score_range
+                    ORDER BY MIN(overall_score) DESC
+                `);
+
+                if (processingTimeQuery.success && processingTimeQuery.data.length > 0) {
+                    const barData = [{
+                        x: processingTimeQuery.data.map(item => item.score_range),
+                        y: processingTimeQuery.data.map(item => item.count),
+                        type: 'bar',
+                        marker: {
+                            color: ['#48bb78', '#4299e1', '#ed8936', '#f56565']
+                        }
+                    }];
+
+                    Plotly.newPlot('processing-time-chart', barData, {
+                        xaxis: {title: 'Score Range'},
+                        yaxis: {title: 'Number of Applications'},
+                        height: 350,
+                        margin: {t: 20, b: 80, l: 60, r: 20}
+                    }, {responsive: true});
+                }
+
+                console.log('✅ Analytics loaded successfully');
+
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+                document.getElementById('success-rate-chart').innerHTML = '<div class="error-message">Error loading success rate chart</div>';
+                document.getElementById('processing-time-chart').innerHTML = '<div class="error-message">Error loading processing time chart</div>';
+            }
+        }
+
+                            async function loadAllRecords() {
+            const tbody = document.getElementById('all-records-tbody');
+            tbody.innerHTML = '<tr><td colspan="8" class="loading"><div class="loading-spinner"></div>Loading all records...</td></tr>';
+
+            console.log('🔧 Loading all records...');
+
+            try {
+                const allRecordsQuery = await executeSQL(`
+                    SELECT verification_id, full_name, 
+                           COALESCE(email, 'N/A') as email, 
+                           COALESCE(phone, 'N/A') as phone, 
+                           decision, overall_score, created_at
+                    FROM kyc_records 
+                    ORDER BY created_at DESC
+                `);
+
+                console.log('📊 Records query result:', allRecordsQuery);
+
+                if (allRecordsQuery.success) {
+                    console.log(`✅ Query successful! Found ${allRecordsQuery.data.length} records`);
+                    tbody.innerHTML = '';
+
+                    if (allRecordsQuery.data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="8" class="error-message">No records found in database</td></tr>';
+                        return;
+                    }
+
+                    allRecordsQuery.data.forEach((record, index) => {
+                        console.log(`Processing record ${index + 1}:`, record);
+                        const row = document.createElement('tr');
+                        const decision = record.decision.toLowerCase();
+                        let statusClass = 'status-pending';
+                        
+                        if (decision === 'approved') statusClass = 'status-approved';
+                        else if (decision === 'declined') statusClass = 'status-declined';
+                        
+                        const date = record.created_at ? new Date(record.created_at).toLocaleDateString() : 'N/A';
+                        const maskedId = maskVerificationId(record.verification_id);
+                        const maskedEmail = maskEmail(record.email || 'N/A');
+                        const maskedPhone = maskPhone(record.phone || 'N/A');
+                        const maskedDocNumber = 'N/A'; // Document number not available in this table
+                        
+                        row.innerHTML = `
+                            <td title="Verification ID">${maskedId}</td>
+                            <td>${record.full_name}</td>
+                            <td><span class="status-badge ${statusClass}">${record.decision}</span></td>
+                            <td>${record.overall_score || 'N/A'}</td>
+                            <td>${date}</td>
+                            <td title="Email Address">${maskedEmail}</td>
+                            <td title="Phone Number">${maskedPhone}</td>
+                            <td><button class="view-btn" onclick="viewRecord('${record.verification_id}')">👁️ View</button></td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                console.error('❌ Error loading all records:', error);
+                tbody.innerHTML = '<tr><td colspan="8" class="error-message">Error loading records: ' + error.message + '</td></tr>';
+            }
+        }
+
+        async function loadReports() {
+            try {
+                const statsQuery = await executeSQL(`
+                    SELECT 
+                        COUNT(*) as total,
+                        SUM(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END) as approved,
+                        SUM(CASE WHEN decision = 'declined' THEN 1 ELSE 0 END) as declined,
+                        SUM(CASE WHEN decision IN ('in_progress', 'manual_review', 'pending') THEN 1 ELSE 0 END) as manual_review
+                    FROM kyc_records
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                `);
+
+                if (statsQuery.success) {
+                    const stats = statsQuery.data[0];
+                    const total = stats.total;
+                    
+                    document.getElementById('report-total-apps').textContent = total;
+                    document.getElementById('report-approval-rate').textContent = 
+                        total > 0 ? ((stats.approved / total) * 100).toFixed(1) + '%' : '0%';
+                    document.getElementById('report-decline-rate').textContent = 
+                        total > 0 ? ((stats.declined / total) * 100).toFixed(1) + '%' : '0%';
+                    document.getElementById('report-manual-rate').textContent = 
+                        total > 0 ? ((stats.manual_review / total) * 100).toFixed(1) + '%' : '0%';
+                }
+
+                const decisionQuery = await executeSQL(`
+                    SELECT decision, COUNT(*) as count, AVG(overall_score) as avg_score
+                    FROM kyc_records
+                    WHERE LOWER(full_name) NOT LIKE '%test%' 
+                    AND LOWER(full_name) NOT LIKE '%dummy%'
+                    AND LOWER(full_name) NOT LIKE '%sample%'
+                    GROUP BY decision
+                    ORDER BY count DESC
+                `);
+
+                if (decisionQuery.success) {
+                    const tbody = document.getElementById('decision-breakdown-tbody');
+                    tbody.innerHTML = '';
+                    
+                    const total = decisionQuery.data.reduce((sum, item) => sum + item.count, 0);
+                    
+                    decisionQuery.data.forEach(item => {
+                        const row = document.createElement('tr');
+                        const percentage = total > 0 ? ((item.count / total) * 100).toFixed(1) : '0';
+                        const avgScore = item.avg_score ? item.avg_score.toFixed(1) : 'N/A';
+                        
+                        const decision = item.decision.toLowerCase();
+                        let statusClass = 'status-pending';
+                        
+                        if (decision === 'approved') statusClass = 'status-approved';
+                        else if (decision === 'declined') statusClass = 'status-declined';
+                        
+                        row.innerHTML = `
+                            <td><span class="status-badge ${statusClass}">${item.decision}</span></td>
+                            <td>${item.count}</td>
+                            <td>${percentage}%</td>
+                            <td>${avgScore}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+
+            } catch (error) {
+                console.error('Error loading reports:', error);
+            }
+        }
+
+        async function checkSystemHealth() {
+            try {
+                const healthCheck = await executeSQL('SELECT COUNT(*) as total FROM kyc_records');
+                
+                if (healthCheck.success) {
+                    document.getElementById('total-records').textContent = healthCheck.data[0].total;
+                    document.getElementById('db-status').innerHTML = '🟢 ACTIVE';
+                    document.getElementById('sql-status').innerHTML = '🟢 ACTIVE';
+                    updateConnectionStatus(true);
+                } else {
+                    document.getElementById('db-status').innerHTML = '🔴 ERROR';
+                    document.getElementById('sql-status').innerHTML = '🔴 ERROR';
+                    updateConnectionStatus(false);
+                }
+
+            } catch (error) {
+                console.error('Error checking system health:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function filterRecords() {
+            const input = document.querySelector('.search-box');
+            const filter = input.value.toUpperCase();
+            const table = document.getElementById("all-records-table");
+            const tr = table.getElementsByTagName("tr");
+            
+            for (let i = 1; i < tr.length; i++) {
+                let shouldShow = false;
+                const tds = tr[i].getElementsByTagName("td");
+                
+                for (let j = 0; j < tds.length; j++) {
+                    if (tds[j].innerHTML.toUpperCase().indexOf(filter) > -1) {
+                        shouldShow = true;
+                        break;
+                    }
+                }
+                
+                tr[i].style.display = shouldShow ? "" : "none";
+            }
+        }
+
+        function updateConnectionStatus(connected) {
+            const dot = document.getElementById('connection-dot');
+            const text = document.getElementById('connection-text');
+            
+            if (connected) {
+                dot.style.background = '#48bb78';
+                text.textContent = 'Connected to database';
+            } else {
+                dot.style.background = '#f56565';
+                text.textContent = 'Connection error';
+            }
+        }
+
+        async function viewRecord(verificationId) {
+            const modal = document.getElementById('recordModal');
+            const content = document.getElementById('record-details-content');
+            
+            // Show modal with loading
+            modal.style.display = 'block';
+            content.innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading record details...</div>';
+            
+            try {
+                const recordQuery = await executeSQL(`
+                    SELECT * FROM kyc_records 
+                    WHERE verification_id = '${verificationId}'
+                `);
+                
+                if (recordQuery.success && recordQuery.data.length > 0) {
+                    const record = recordQuery.data[0];
+                    
+                    content.innerHTML = `
+                        <div class="record-details">
+                            <div class="detail-card">
+                                <div class="detail-label">Verification ID</div>
+                                <div class="detail-value">${record.verification_id}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Full Name</div>
+                                <div class="detail-value">${record.full_name || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Email Address</div>
+                                <div class="detail-value">${record.email || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Phone Number</div>
+                                <div class="detail-value">${record.phone || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Document Type</div>
+                                <div class="detail-value">${record.document_type || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Document Number</div>
+                                <div class="detail-value">${record.document_number || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Decision</div>
+                                <div class="detail-value">
+                                    <span class="status-badge status-${record.decision.toLowerCase()}">${record.decision}</span>
+                                </div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Overall Score</div>
+                                <div class="detail-value">${record.overall_score || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Created Date</div>
+                                <div class="detail-value">${record.created_at ? new Date(record.created_at).toLocaleString() : 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Status</div>
+                                <div class="detail-value">${record.status || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Risk Score</div>
+                                <div class="detail-value">${record.risk_score || 'N/A'}</div>
+                            </div>
+                            <div class="detail-card">
+                                <div class="detail-label">Processing Notes</div>
+                                <div class="detail-value">${record.notes || 'No notes available'}</div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    content.innerHTML = '<div class="error-message">Record not found</div>';
+                }
+                
+            } catch (error) {
+                console.error('Error loading record details:', error);
+                content.innerHTML = '<div class="error-message">Error loading record details</div>';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('recordModal').style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('recordModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            const overviewTab = document.getElementById('overview');
+            if (overviewTab.classList.contains('active')) {
+                loadOverviewData();
+            }
+        }, 30000);
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('KYC Dashboard initialized');
+            loadOverviewData();
+        });
+    </script>
+</body>
+</html> 
